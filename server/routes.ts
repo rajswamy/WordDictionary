@@ -77,8 +77,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({
         word,
-        synonyms: [...new Set(synonyms)], // Remove duplicates
-        antonyms: [...new Set(antonyms)]   // Remove duplicates
+        synonyms: Array.from(new Set(synonyms)), // Remove duplicates
+        antonyms: Array.from(new Set(antonyms))   // Remove duplicates
       });
     } catch (error) {
       console.error("Error fetching thesaurus data:", error);

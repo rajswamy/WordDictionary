@@ -12,7 +12,7 @@ export default function WordResults({ word, wordData }: WordResultsProps) {
   const [activeTab, setActiveTab] = useState<TabType>('definitions');
 
   const { data: thesaurusData } = useQuery<ThesaurusData>({
-    queryKey: ['/api/thesaurus', word],
+    queryKey: [`/api/thesaurus/${word}`],
     enabled: !!word,
   });
 
@@ -30,23 +30,19 @@ export default function WordResults({ word, wordData }: WordResultsProps) {
     )
   );
 
-  const allSynonyms = [
-    ...new Set([
-      ...(thesaurusData?.synonyms || []),
-      ...wordData.flatMap(entry => 
-        entry.meanings.flatMap(meaning => meaning.synonyms || [])
-      )
-    ])
-  ];
+  const allSynonyms = Array.from(new Set([
+    ...(thesaurusData?.synonyms || []),
+    ...wordData.flatMap(entry => 
+      entry.meanings.flatMap(meaning => meaning.synonyms || [])
+    )
+  ]));
 
-  const allAntonyms = [
-    ...new Set([
-      ...(thesaurusData?.antonyms || []),
-      ...wordData.flatMap(entry => 
-        entry.meanings.flatMap(meaning => meaning.antonyms || [])
-      )
-    ])
-  ];
+  const allAntonyms = Array.from(new Set([
+    ...(thesaurusData?.antonyms || []),
+    ...wordData.flatMap(entry => 
+      entry.meanings.flatMap(meaning => meaning.antonyms || [])
+    )
+  ]));
 
   const allExamples = allDefinitions
     .filter(def => def.example)

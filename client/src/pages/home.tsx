@@ -10,7 +10,7 @@ export default function Home() {
   const [searchWord, setSearchWord] = useState("");
 
   const { data: wordData, isLoading, error, refetch } = useQuery<WordDefinition[]>({
-    queryKey: ['/api/word', searchWord],
+    queryKey: [`/api/word/${searchWord}`],
     enabled: !!searchWord,
   });
 
