@@ -50,6 +50,14 @@ export default function WordResults({ word, wordData }: WordResultsProps) {
     .filter(def => def.example)
     .map(def => def.example!);
 
+  // Debug logging to see what's happening
+  console.log('=== DEBUG INFO ===');
+  console.log('thesaurusData:', thesaurusData);
+  console.log('wordData:', wordData);
+  console.log('allSynonyms:', allSynonyms);
+  console.log('allAntonyms:', allAntonyms);
+  console.log('==================');
+
 
 
 
@@ -221,22 +229,26 @@ export default function WordResults({ word, wordData }: WordResultsProps) {
           <i className="fas fa-link text-secondary"></i>
           Synonyms & Antonyms
         </h3>
+        <div className="mb-4 p-2 bg-yellow-100 text-sm">
+          DEBUG: Found {allSynonyms.length} synonyms and {allAntonyms.length} antonyms
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
             <h4 className="font-medium text-neutral-800 mb-3">
               Similar Words ({allSynonyms.length})
             </h4>
             <div className="flex flex-wrap gap-2">
-              {allSynonyms.map((synonym, index) => (
-                <span
-                  key={index}
-                  className="inline-flex items-center px-3 py-2 rounded-lg bg-secondary bg-opacity-10 text-secondary font-medium hover:bg-opacity-20 cursor-pointer transition-colors"
-                >
-                  {synonym}
-                </span>
-              ))}
-              {allSynonyms.length === 0 && (
-                <p className="text-neutral-500 text-sm">No synonyms found</p>
+              {allSynonyms.length > 0 ? (
+                allSynonyms.map((synonym, index) => (
+                  <span
+                    key={index}
+                    className="inline-flex items-center px-3 py-2 rounded-lg bg-green-100 text-green-800 font-medium border border-green-300"
+                  >
+                    {synonym}
+                  </span>
+                ))
+              ) : (
+                <p className="text-red-500 text-sm font-bold">No synonyms found</p>
               )}
             </div>
           </div>
@@ -245,16 +257,17 @@ export default function WordResults({ word, wordData }: WordResultsProps) {
               Opposite Words ({allAntonyms.length})
             </h4>
             <div className="flex flex-wrap gap-2">
-              {allAntonyms.map((antonym, index) => (
-                <span
-                  key={index}
-                  className="inline-flex items-center px-3 py-2 rounded-lg bg-accent bg-opacity-10 text-accent font-medium hover:bg-opacity-20 cursor-pointer transition-colors"
-                >
-                  {antonym}
-                </span>
-              ))}
-              {allAntonyms.length === 0 && (
-                <p className="text-neutral-500 text-sm">No antonyms found</p>
+              {allAntonyms.length > 0 ? (
+                allAntonyms.map((antonym, index) => (
+                  <span
+                    key={index}
+                    className="inline-flex items-center px-3 py-2 rounded-lg bg-red-100 text-red-800 font-medium border border-red-300"
+                  >
+                    {antonym}
+                  </span>
+                ))
+              ) : (
+                <p className="text-red-500 text-sm font-bold">No antonyms found</p>
               )}
             </div>
           </div>
