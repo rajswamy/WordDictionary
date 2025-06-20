@@ -52,6 +52,8 @@ export default function WordResults({ word, wordData }: WordResultsProps) {
 
 
 
+
+
   const renderTabContent = () => {
     switch (activeTab) {
       case 'definitions':
@@ -213,69 +215,51 @@ export default function WordResults({ word, wordData }: WordResultsProps) {
         </div>
       </div>
 
-      {/* Quick Preview - Synonyms & Antonyms */}
-      {(allSynonyms.length > 0 || allAntonyms.length > 0) && (
-        <div className="bg-white rounded-xl shadow-sm border border-neutral-200 p-6">
-          <h3 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center gap-2">
-            <i className="fas fa-link text-secondary"></i>
-            Quick Preview - Synonyms & Antonyms
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <h4 className="font-medium text-neutral-800 mb-3 flex items-center justify-between">
-                Similar Words
-                {allSynonyms.length > 6 && (
-                  <button 
-                    onClick={() => setActiveTab('synonyms')}
-                    className="text-sm text-secondary hover:text-secondary-dark"
-                  >
-                    View all {allSynonyms.length}
-                  </button>
-                )}
-              </h4>
-              <div className="flex flex-wrap gap-2">
-                {allSynonyms.slice(0, 6).map((synonym, index) => (
-                  <span
-                    key={index}
-                    className="inline-flex items-center px-3 py-2 rounded-lg bg-secondary bg-opacity-10 text-secondary font-medium hover:bg-opacity-20 cursor-pointer transition-colors"
-                  >
-                    {synonym}
-                  </span>
-                ))}
-                {allSynonyms.length === 0 && (
-                  <p className="text-neutral-500 text-sm">No synonyms available</p>
-                )}
-              </div>
+      {/* Synonyms & Antonyms Display */}
+      <div className="bg-white rounded-xl shadow-sm border border-neutral-200 p-6">
+        <h3 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center gap-2">
+          <i className="fas fa-link text-secondary"></i>
+          Synonyms & Antonyms
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <h4 className="font-medium text-neutral-800 mb-3">
+              Similar Words ({allSynonyms.length})
+            </h4>
+            <div className="flex flex-wrap gap-2">
+              {allSynonyms.map((synonym, index) => (
+                <span
+                  key={index}
+                  className="inline-flex items-center px-3 py-2 rounded-lg bg-secondary bg-opacity-10 text-secondary font-medium hover:bg-opacity-20 cursor-pointer transition-colors"
+                >
+                  {synonym}
+                </span>
+              ))}
+              {allSynonyms.length === 0 && (
+                <p className="text-neutral-500 text-sm">No synonyms found</p>
+              )}
             </div>
-            <div>
-              <h4 className="font-medium text-neutral-800 mb-3 flex items-center justify-between">
-                Opposite Words
-                {allAntonyms.length > 5 && (
-                  <button 
-                    onClick={() => setActiveTab('antonyms')}
-                    className="text-sm text-accent hover:text-accent-dark"
-                  >
-                    View all {allAntonyms.length}
-                  </button>
-                )}
-              </h4>
-              <div className="flex flex-wrap gap-2">
-                {allAntonyms.slice(0, 5).map((antonym, index) => (
-                  <span
-                    key={index}
-                    className="inline-flex items-center px-3 py-2 rounded-lg bg-accent bg-opacity-10 text-accent font-medium hover:bg-opacity-20 cursor-pointer transition-colors"
-                  >
-                    {antonym}
-                  </span>
-                ))}
-                {allAntonyms.length === 0 && (
-                  <p className="text-neutral-500 text-sm">No antonyms available</p>
-                )}
-              </div>
+          </div>
+          <div>
+            <h4 className="font-medium text-neutral-800 mb-3">
+              Opposite Words ({allAntonyms.length})
+            </h4>
+            <div className="flex flex-wrap gap-2">
+              {allAntonyms.map((antonym, index) => (
+                <span
+                  key={index}
+                  className="inline-flex items-center px-3 py-2 rounded-lg bg-accent bg-opacity-10 text-accent font-medium hover:bg-opacity-20 cursor-pointer transition-colors"
+                >
+                  {antonym}
+                </span>
+              ))}
+              {allAntonyms.length === 0 && (
+                <p className="text-neutral-500 text-sm">No antonyms found</p>
+              )}
             </div>
           </div>
         </div>
-      )}
+      </div>
 
       {/* Word Origin & Etymology */}
       {firstEntry.origin && (
