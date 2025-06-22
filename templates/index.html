@@ -28,9 +28,10 @@
             <p class="text-xl mb-8">Discover the power of words with our comprehensive dictionary and thesaurus</p>
             
             <div class="max-w-2xl mx-auto">
-                <form action="/search" method="POST" class="relative">
+                <form id="searchForm" class="relative">
                     <div class="flex">
                         <input type="text" 
+                               id="wordInput"
                                name="word" 
                                value="{{.Word}}"
                                placeholder="Enter a word to explore..." 
@@ -236,6 +237,46 @@
                 console.error('Error playing audio:', e);
             });
         }
+
+        // Handle form submission
+        document.getElementById('searchForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const word = document.getElementById('wordInput').value.trim();
+            if (!word) return;
+            
+            // Show loading state
+            const resultsContainer = document.querySelector('.container.mx-auto.px-4.py-8');
+            resultsContainer.innerHTML = '<div class="text-center py-8"><i class="fas fa-spinner fa-spin text-4xl text-gray-400"></i><p class="mt-4 text-gray-600">Searching...</p></div>';
+            
+            // Make AJAX request
+            fetch('/search', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: 'word=' + encodeURIComponent(word)
+            })
+            .then(response => response.text())
+            .then(html => {
+                // Parse the response HTML
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                
+                // Extract the results section
+                const newResults = doc.querySelector('.container.mx-auto.px-4.py-8');
+                if (newResults) {
+                    resultsContainer.innerHTML = newResults.innerHTML;
+                }
+                
+                // Update the input value
+                document.getElementById('wordInput').value = word;
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                resultsContainer.innerHTML = '<div class="text-center py-8"><i class="fas fa-exclamation-triangle text-4xl text-red-400"></i><p class="mt-4 text-red-600">Error searching for word. Please try again.</p></div>';
+            });
+        });
     </script>
 </body>
 </html>
