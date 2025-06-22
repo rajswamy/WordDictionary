@@ -50,13 +50,7 @@ export default function WordResults({ word, wordData }: WordResultsProps) {
     .filter(def => def.example)
     .map(def => def.example!);
 
-  // Debug logging to see what's happening
-  console.log('=== DEBUG INFO ===');
-  console.log('thesaurusData:', thesaurusData);
-  console.log('wordData:', wordData);
-  console.log('allSynonyms:', allSynonyms);
-  console.log('allAntonyms:', allAntonyms);
-  console.log('==================');
+
 
 
 
@@ -93,9 +87,7 @@ export default function WordResults({ word, wordData }: WordResultsProps) {
       case 'synonyms':
         return (
           <div>
-            <div className="mb-4 p-2 bg-blue-100 text-sm">
-              TAB DEBUG: Found {allSynonyms.length} synonyms: {allSynonyms.join(', ')}
-            </div>
+
             {allSynonyms.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {allSynonyms.map((synonym, index) => (
@@ -116,9 +108,7 @@ export default function WordResults({ word, wordData }: WordResultsProps) {
       case 'antonyms':
         return (
           <div>
-            <div className="mb-4 p-2 bg-purple-100 text-sm">
-              TAB DEBUG: Found {allAntonyms.length} antonyms: {allAntonyms.join(', ')}
-            </div>
+
             {allAntonyms.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {allAntonyms.map((antonym, index) => (
@@ -235,9 +225,7 @@ export default function WordResults({ word, wordData }: WordResultsProps) {
           <i className="fas fa-link text-secondary"></i>
           Synonyms & Antonyms
         </h3>
-        <div className="mb-4 p-2 bg-yellow-100 text-sm">
-          DEBUG: Found {allSynonyms.length} synonyms and {allAntonyms.length} antonyms
-        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
             <h4 className="font-medium text-neutral-800 mb-3">
