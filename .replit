@@ -33,4 +33,4 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "go run main.go"
-waitForPort = 8080
+waitForPort = 5000
