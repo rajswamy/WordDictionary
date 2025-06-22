@@ -1,15 +1,23 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{.Title}}</title>
-    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+    <title>WordWise - Dictionary & Thesaurus</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         .gradient-bg {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .tab-active {
+            background-color: #3b82f6;
+            color: white;
+        }
+        .tab-inactive {
+            background-color: #f3f4f6;
+            color: #374151;
         }
     </style>
 </head>
@@ -24,6 +32,7 @@
                     <div class="flex">
                         <input type="text" 
                                name="word" 
+                               value="{{.Word}}"
                                placeholder="Enter a word to explore..." 
                                class="flex-1 px-6 py-4 rounded-l-lg text-gray-800 text-lg focus:outline-none focus:ring-2 focus:ring-blue-300"
                                required>
@@ -37,40 +46,196 @@
         </div>
     </div>
 
-    <div class="container mx-auto px-4 py-12">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
-            <div class="text-center p-6 bg-white rounded-lg shadow-md">
-                <i class="fas fa-book text-4xl text-blue-600 mb-4"></i>
-                <h3 class="text-xl font-semibold mb-2">Comprehensive Definitions</h3>
-                <p class="text-gray-600">Detailed meanings, pronunciations, and usage examples for every word.</p>
-            </div>
-            <div class="text-center p-6 bg-white rounded-lg shadow-md">
-                <i class="fas fa-link text-4xl text-green-600 mb-4"></i>
-                <h3 class="text-xl font-semibold mb-2">Synonyms & Antonyms</h3>
-                <p class="text-gray-600">Expand your vocabulary with related words and opposites.</p>
-            </div>
-            <div class="text-center p-6 bg-white rounded-lg shadow-md">
-                <i class="fas fa-history text-4xl text-purple-600 mb-4"></i>
-                <h3 class="text-xl font-semibold mb-2">Search History</h3>
-                <p class="text-gray-6 6">Keep track of your word exploration journey.</p>
-            </div>
-        </div>
+    <div class="container mx-auto px-4 py-8">
+        {{if .HasResult}}
+            {{if .Error}}
+                <!-- Error Display -->
+                <div class="max-w-2xl mx-auto text-center mb-8">
+                    <div class="bg-white rounded-lg shadow-md p-8">
+                        <i class="fas fa-search text-6xl text-gray-400 mb-6"></i>
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">Word Not Found</h2>
+                        <p class="text-gray-600 mb-6">{{.Error}}</p>
+                        <p class="text-sm text-gray-500">
+                            We searched for "<strong>{{.Word}}</strong>" but couldn't find any definitions.
+                            Please check the spelling or try a different word.
+                        </p>
+                    </div>
+                </div>
+            {{else}}
+                <!-- Word Results -->
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-3xl font-bold text-gray-800">{{.Word}}</h2>
+                    {{if .HasAudio}}
+                    <button onclick="playAudio('{{.AudioURL}}')" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg text-white">
+                        <i class="fas fa-volume-up mr-2"></i>Play Pronunciation
+                    </button>
+                    {{end}}
+                </div>
 
-        <div class="bg-white rounded-lg shadow-md p-6">
-            <h2 class="text-2xl font-semibold mb-4 flex items-center">
-                <i class="fas fa-clock text-gray-600 mr-2"></i>
-                Recent Searches
-            </h2>
-            <div id="recent-searches" 
-                 hx-get="/api/recent-searches" 
-                 hx-trigger="load"
-                 hx-swap="innerHTML">
-                <div class="text-center py-8 text-gray-500">
-                    <i class="fas fa-spinner fa-spin text-2xl mb-2"></i>
-                    <p>Loading recent searches...</p>
+                <!-- Tabs -->
+                <div class="mb-8">
+                    <div class="flex border-b border-gray-200">
+                        <button onclick="showTab('definitions')" id="tab-definitions" class="px-6 py-3 font-medium rounded-t-lg tab-active">
+                            <i class="fas fa-book mr-2"></i>Definitions
+                        </button>
+                        <button onclick="showTab('synonyms')" id="tab-synonyms" class="px-6 py-3 font-medium rounded-t-lg tab-inactive ml-1">
+                            <i class="fas fa-link mr-2"></i>Synonyms ({{len .Synonyms}})
+                        </button>
+                        <button onclick="showTab('antonyms')" id="tab-antonyms" class="px-6 py-3 font-medium rounded-t-lg tab-inactive ml-1">
+                            <i class="fas fa-exchange-alt mr-2"></i>Antonyms ({{len .Antonyms}})
+                        </button>
+                        <button onclick="showTab('examples')" id="tab-examples" class="px-6 py-3 font-medium rounded-t-lg tab-inactive ml-1">
+                            <i class="fas fa-quote-left mr-2"></i>Examples
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tab Content -->
+                <div id="content-definitions" class="tab-content">
+                    {{range .WordData}}
+                    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-2xl font-bold text-gray-800">{{.Word}}</h3>
+                            {{if .Phonetic}}
+                            <span class="text-lg text-gray-600 font-mono">{{.Phonetic}}</span>
+                            {{end}}
+                        </div>
+
+                        {{if .Origin}}
+                        <div class="mb-6 p-4 bg-amber-50 border-l-4 border-amber-400">
+                            <h4 class="font-semibold text-amber-800 mb-2">
+                                <i class="fas fa-history mr-2"></i>Etymology
+                            </h4>
+                            <p class="text-amber-700">{{.Origin}}</p>
+                        </div>
+                        {{end}}
+
+                        {{range .Meanings}}
+                        <div class="mb-6">
+                            <h4 class="text-lg font-semibold text-blue-600 mb-3 capitalize">
+                                <i class="fas fa-tag mr-2"></i>{{.PartOfSpeech}}
+                            </h4>
+                            {{range .Definitions}}
+                            <div class="mb-4 pl-4 border-l-2 border-gray-200">
+                                <p class="text-gray-800 mb-2">{{.Definition}}</p>
+                                {{if .Example}}
+                                <p class="text-gray-600 italic">
+                                    <i class="fas fa-quote-left mr-1"></i>{{.Example}}
+                                </p>
+                                {{end}}
+                            </div>
+                            {{end}}
+                        </div>
+                        {{end}}
+                    </div>
+                    {{end}}
+                </div>
+
+                <div id="content-synonyms" class="tab-content hidden">
+                    <div class="bg-white rounded-lg shadow-md p-6">
+                        <h3 class="text-2xl font-semibold mb-4">
+                            <i class="fas fa-link text-green-600 mr-2"></i>Synonyms
+                        </h3>
+                        {{if .Synonyms}}
+                        <div class="flex flex-wrap gap-2">
+                            {{range .Synonyms}}
+                            <span class="inline-flex items-center px-3 py-2 rounded-lg bg-green-100 text-green-800 font-medium">
+                                {{.}}
+                            </span>
+                            {{end}}
+                        </div>
+                        {{else}}
+                        <p class="text-gray-600">No synonyms found for this word.</p>
+                        {{end}}
+                    </div>
+                </div>
+
+                <div id="content-antonyms" class="tab-content hidden">
+                    <div class="bg-white rounded-lg shadow-md p-6">
+                        <h3 class="text-2xl font-semibold mb-4">
+                            <i class="fas fa-exchange-alt text-red-600 mr-2"></i>Antonyms
+                        </h3>
+                        {{if .Antonyms}}
+                        <div class="flex flex-wrap gap-2">
+                            {{range .Antonyms}}
+                            <span class="inline-flex items-center px-3 py-2 rounded-lg bg-red-100 text-red-800 font-medium">
+                                {{.}}
+                            </span>
+                            {{end}}
+                        </div>
+                        {{else}}
+                        <p class="text-gray-600">No antonyms found for this word.</p>
+                        {{end}}
+                    </div>
+                </div>
+
+                <div id="content-examples" class="tab-content hidden">
+                    <div class="bg-white rounded-lg shadow-md p-6">
+                        <h3 class="text-2xl font-semibold mb-4">
+                            <i class="fas fa-quote-left text-purple-600 mr-2"></i>Examples
+                        </h3>
+                        <div class="space-y-4">
+                            {{range .WordData}}
+                            {{range .Meanings}}
+                            {{$partOfSpeech := .PartOfSpeech}}
+                            {{range .Definitions}}
+                            {{if .Example}}
+                            <div class="p-4 bg-gray-50 rounded-lg border-l-4 border-purple-400">
+                                <p class="text-gray-800 italic">"{{.Example}}"</p>
+                                <p class="text-sm text-gray-600 mt-2 capitalize">— {{$partOfSpeech}}</p>
+                            </div>
+                            {{end}}
+                            {{end}}
+                            {{end}}
+                            {{end}}
+                        </div>
+                    </div>
+                </div>
+            {{end}}
+        {{else}}
+            <!-- Welcome Content -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div class="text-center p-6 bg-white rounded-lg shadow-md">
+                    <i class="fas fa-book text-4xl text-blue-600 mb-4"></i>
+                    <h3 class="text-xl font-semibold mb-2">Comprehensive Definitions</h3>
+                    <p class="text-gray-600">Detailed meanings, pronunciations, and usage examples for every word.</p>
+                </div>
+                <div class="text-center p-6 bg-white rounded-lg shadow-md">
+                    <i class="fas fa-link text-4xl text-green-600 mb-4"></i>
+                    <h3 class="text-xl font-semibold mb-2">Synonyms & Antonyms</h3>
+                    <p class="text-gray-600">Expand your vocabulary with related words and opposites.</p>
+                </div>
+                <div class="text-center p-6 bg-white rounded-lg shadow-md">
+                    <i class="fas fa-quote-left text-4xl text-purple-600 mb-4"></i>
+                    <h3 class="text-xl font-semibold mb-2">Usage Examples</h3>
+                    <p class="text-gray-600">Learn how words are used in context with real examples.</p>
                 </div>
             </div>
-        </div>
+        {{end}}
     </div>
+
+    <script>
+        function showTab(tabName) {
+            const contents = document.querySelectorAll('.tab-content');
+            contents.forEach(content => content.classList.add('hidden'));
+            
+            document.getElementById('content-' + tabName).classList.remove('hidden');
+            
+            const tabs = document.querySelectorAll('[id^="tab-"]');
+            tabs.forEach(tab => {
+                tab.className = tab.className.replace('tab-active', 'tab-inactive');
+            });
+            
+            document.getElementById('tab-' + tabName).className = 
+                document.getElementById('tab-' + tabName).className.replace('tab-inactive', 'tab-active');
+        }
+
+        function playAudio(audioUrl) {
+            const audio = new Audio(audioUrl);
+            audio.play().catch(e => {
+                console.error('Error playing audio:', e);
+            });
+        }
+    </script>
 </body>
 </html>
