@@ -93,19 +93,22 @@ export default function WordResults({ word, wordData }: WordResultsProps) {
       case 'synonyms':
         return (
           <div>
+            <div className="mb-4 p-2 bg-blue-100 text-sm">
+              TAB DEBUG: Found {allSynonyms.length} synonyms: {allSynonyms.join(', ')}
+            </div>
             {allSynonyms.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {allSynonyms.map((synonym, index) => (
                   <span
                     key={index}
-                    className="inline-flex items-center px-3 py-2 rounded-lg bg-secondary bg-opacity-10 text-secondary font-medium hover:bg-opacity-20 cursor-pointer transition-colors"
+                    className="inline-flex items-center px-3 py-2 rounded-lg bg-green-100 text-green-800 font-medium border border-green-300"
                   >
                     {synonym}
                   </span>
                 ))}
               </div>
             ) : (
-              <p className="text-neutral-600">No synonyms found for this word.</p>
+              <p className="text-red-600 font-bold">No synonyms found for this word.</p>
             )}
           </div>
         );
@@ -113,19 +116,22 @@ export default function WordResults({ word, wordData }: WordResultsProps) {
       case 'antonyms':
         return (
           <div>
+            <div className="mb-4 p-2 bg-purple-100 text-sm">
+              TAB DEBUG: Found {allAntonyms.length} antonyms: {allAntonyms.join(', ')}
+            </div>
             {allAntonyms.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {allAntonyms.map((antonym, index) => (
                   <span
                     key={index}
-                    className="inline-flex items-center px-3 py-2 rounded-lg bg-accent bg-opacity-10 text-accent font-medium hover:bg-opacity-20 cursor-pointer transition-colors"
+                    className="inline-flex items-center px-3 py-2 rounded-lg bg-red-100 text-red-800 font-medium border border-red-300"
                   >
                     {antonym}
                   </span>
                 ))}
               </div>
             ) : (
-              <p className="text-neutral-600">No antonyms found for this word.</p>
+              <p className="text-red-600 font-bold">No antonyms found for this word.</p>
             )}
           </div>
         );
