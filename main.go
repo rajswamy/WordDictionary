@@ -9,19 +9,26 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/gorilla/mux"
+	"github.com/gorilla/sessions"
 )
 
-type WordDefinition struct {
-	Word      string     `json:"word"`
-	Phonetic  string     `json:"phonetic"`
-	Phonetics []Phonetic `json:"phonetics"`
-	Origin    string     `json:"origin"`
-	Meanings  []Meaning  `json:"meanings"`
+type DictionaryEntry struct {
+	Word         string         `json:"word"`
+	Phonetic     string         `json:"phonetic"`
+	Phonetics    []Phonetic     `json:"phonetics"`
+	Origin       string         `json:"origin"`
+	Meanings     []Meaning      `json:"meanings"`
+	License      License        `json:"license"`
+	SourceURLs   []string       `json:"sourceUrls"`
 }
 
 type Phonetic struct {
-	Text  string `json:"text"`
-	Audio string `json:"audio"`
+	Text      string `json:"text"`
+	Audio     string `json:"audio"`
+	SourceURL string `json:"sourceUrl"`
+	License   License `json:"license"`
 }
 
 type Meaning struct {
@@ -33,266 +40,173 @@ type Meaning struct {
 
 type Definition struct {
 	Definition string   `json:"definition"`
-	Example    string   `json:"example"`
 	Synonyms   []string `json:"synonyms"`
 	Antonyms   []string `json:"antonyms"`
+	Example    string   `json:"example"`
+}
+
+type License struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
 }
 
 type SearchHistory struct {
-	ID         int       `json:"id"`
-	Word       string    `json:"word"`
-	SearchedAt time.Time `json:"searched_at"`
+	Word      string    `json:"word"`
+	Timestamp time.Time `json:"timestamp"`
 }
 
-type App struct {
-	tmpl          *template.Template
-	searchHistory []SearchHistory
-}
+var (
+	store         = sessions.NewCookieStore([]byte("wordwise-secret-key"))
+	searchHistory = make(map[string][]SearchHistory)
+)
 
 func main() {
-	app := &App{
-		searchHistory: make([]SearchHistory, 0),
-	}
+	r := mux.NewRouter()
 
-	// Parse templates
-	app.tmpl = template.Must(template.ParseGlob("templates/*.html"))
+	// Serve static files
+	r.PathPrefix("/static/").Handler(http.StripPrefix("/static/", http.FileServer(http.Dir("./templates/"))))
 
 	// Routes
-	http.HandleFunc("/", app.homeHandler)
-	http.HandleFunc("/search", app.searchHandler)
-	http.HandleFunc("/word/", app.wordResultsHandler)
-	http.HandleFunc("/api/recent-searches", app.recentSearchesHandler)
-	
-	// Static files
-	http.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static/"))))
+	r.HandleFunc("/", homeHandler).Methods("GET")
+	r.HandleFunc("/search", searchHandler).Methods("POST")
+	r.HandleFunc("/recent-searches", recentSearchesHandler).Methods("GET")
 
+	// Get port from environment or default to 8080
 	port := os.Getenv("PORT")
 	if port == "" {
-		port = "5000"
+		port = "8080"
 	}
 
 	fmt.Printf("WordWise server starting on port %s\n", port)
-	log.Fatal(http.ListenAndServe(":"+port, nil))
+	log.Fatal(http.ListenAndServe("0.0.0.0:"+port, r))
 }
 
-func (app *App) homeHandler(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" {
-		http.NotFound(w, r)
+func homeHandler(w http.ResponseWriter, r *http.Request) {
+	tmpl, err := template.ParseFiles("templates/index.html")
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	
-	data := struct {
-		Title string
-	}{
-		Title: "WordWise - Dictionary & Thesaurus",
-	}
-	
-	app.tmpl.ExecuteTemplate(w, "index.html", data)
+	tmpl.Execute(w, nil)
 }
 
-func (app *App) searchHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != "POST" {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	
+func searchHandler(w http.ResponseWriter, r *http.Request) {
 	word := strings.TrimSpace(r.FormValue("word"))
 	if word == "" {
 		http.Error(w, "Word is required", http.StatusBadRequest)
 		return
 	}
 
-	// Save to search history
-	app.saveSearchHistory(word)
+	// Get session
+	session, _ := store.Get(r, "wordwise-session")
+	sessionID := getSessionID(session)
 
-	// Redirect to word results
-	http.Redirect(w, r, "/word/"+word, http.StatusSeeOther)
+	// Add to search history
+	addToSearchHistory(sessionID, word)
+
+	// Fetch word data from dictionary API
+	resp, err := http.Get(fmt.Sprintf("https://api.dictionaryapi.dev/api/v2/entries/en/%s", word))
+	if err != nil {
+		http.Error(w, "Failed to fetch word data", http.StatusInternalServerError)
+		return
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == 404 {
+		tmpl, err := template.ParseFiles("templates/error.html")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		data := map[string]string{"Word": word, "Error": "Word not found"}
+		tmpl.Execute(w, data)
+		return
+	}
+
+	var entries []DictionaryEntry
+	if err := json.NewDecoder(resp.Body).Decode(&entries); err != nil {
+		http.Error(w, "Failed to parse word data", http.StatusInternalServerError)
+		return
+	}
+
+	if len(entries) == 0 {
+		tmpl, err := template.ParseFiles("templates/error.html")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		data := map[string]string{"Word": word, "Error": "No definitions found"}
+		tmpl.Execute(w, data)
+		return
+	}
+
+	tmpl, err := template.ParseFiles("templates/word-results.html")
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	data := map[string]interface{}{
+		"Entry":   entries[0],
+		"Entries": entries,
+	}
+	tmpl.Execute(w, data)
 }
 
-func (app *App) wordResultsHandler(w http.ResponseWriter, r *http.Request) {
-	word := strings.TrimPrefix(r.URL.Path, "/word/")
-	if word == "" {
-		http.NotFound(w, r)
-		return
-	}
+func recentSearchesHandler(w http.ResponseWriter, r *http.Request) {
+	session, _ := store.Get(r, "wordwise-session")
+	sessionID := getSessionID(session)
 
-	// Fetch word definition from Free Dictionary API
-	wordData, err := app.fetchWordDefinition(word)
+	history := getSearchHistory(sessionID)
+
+	tmpl, err := template.ParseFiles("templates/recent-searches.html")
 	if err != nil {
-		// Handle word not found
-		data := struct {
-			Word  string
-			Error string
-		}{
-			Word:  word,
-			Error: "Word not found. Please try another word.",
-		}
-		app.tmpl.ExecuteTemplate(w, "error.html", data)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
-	// Process synonyms and antonyms
-	synonyms := app.extractSynonyms(wordData)
-	antonyms := app.extractAntonyms(wordData)
+	data := map[string]interface{}{
+		"History": history,
+	}
+	tmpl.Execute(w, data)
+}
 
-	data := struct {
-		Word      string
-		WordData  []WordDefinition
-		Synonyms  []string
-		Antonyms  []string
-		HasAudio  bool
-		AudioURL  string
-	}{
-		Word:     word,
-		WordData: wordData,
-		Synonyms: synonyms,
-		Antonyms: antonyms,
+func getSessionID(session *sessions.Session) string {
+	if session.Values["id"] == nil {
+		session.Values["id"] = fmt.Sprintf("session_%d", time.Now().UnixNano())
+	}
+	return session.Values["id"].(string)
+}
+
+func addToSearchHistory(sessionID, word string) {
+	if searchHistory[sessionID] == nil {
+		searchHistory[sessionID] = make([]SearchHistory, 0)
 	}
 
-	// Find first available audio URL
-	for _, def := range wordData {
-		for _, phonetic := range def.Phonetics {
-			if phonetic.Audio != "" {
-				data.HasAudio = true
-				data.AudioURL = phonetic.Audio
-				break
-			}
-		}
-		if data.HasAudio {
+	// Check if word already exists in history
+	for i, item := range searchHistory[sessionID] {
+		if item.Word == word {
+			// Remove existing entry
+			searchHistory[sessionID] = append(searchHistory[sessionID][:i], searchHistory[sessionID][i+1:]...)
 			break
 		}
 	}
 
-	app.tmpl.ExecuteTemplate(w, "word-results.html", data)
-}
+	// Add to beginning of history
+	searchHistory[sessionID] = append([]SearchHistory{{
+		Word:      word,
+		Timestamp: time.Now(),
+	}}, searchHistory[sessionID]...)
 
-func (app *App) recentSearchesHandler(w http.ResponseWriter, r *http.Request) {
-	searches, err := app.getRecentSearches(5)
-	if err != nil {
-		http.Error(w, "Failed to fetch recent searches", http.StatusInternalServerError)
-		return
-	}
-
-	data := struct {
-		Searches []SearchHistory
-	}{
-		Searches: searches,
-	}
-
-	app.tmpl.ExecuteTemplate(w, "recent-searches.html", data)
-}
-
-func (app *App) fetchWordDefinition(word string) ([]WordDefinition, error) {
-	url := fmt.Sprintf("https://api.dictionaryapi.dev/api/v2/entries/en/%s", word)
-	
-	resp, err := http.Get(url)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("word not found")
-	}
-
-	var definitions []WordDefinition
-	if err := json.NewDecoder(resp.Body).Decode(&definitions); err != nil {
-		return nil, err
-	}
-
-	return definitions, nil
-}
-
-func (app *App) extractSynonyms(wordData []WordDefinition) []string {
-	synonymSet := make(map[string]bool)
-	
-	for _, def := range wordData {
-		for _, meaning := range def.Meanings {
-			// Add synonyms from meaning level
-			for _, synonym := range meaning.Synonyms {
-				if synonym != "" {
-					synonymSet[synonym] = true
-				}
-			}
-			
-			// Add synonyms from definition level
-			for _, definition := range meaning.Definitions {
-				for _, synonym := range definition.Synonyms {
-					if synonym != "" {
-						synonymSet[synonym] = true
-					}
-				}
-			}
-		}
-	}
-	
-	var synonyms []string
-	for synonym := range synonymSet {
-		synonyms = append(synonyms, synonym)
-	}
-	
-	return synonyms
-}
-
-func (app *App) extractAntonyms(wordData []WordDefinition) []string {
-	antonymSet := make(map[string]bool)
-	
-	for _, def := range wordData {
-		for _, meaning := range def.Meanings {
-			// Add antonyms from meaning level
-			for _, antonym := range meaning.Antonyms {
-				if antonym != "" {
-					antonymSet[antonym] = true
-				}
-			}
-			
-			// Add antonyms from definition level
-			for _, definition := range meaning.Definitions {
-				for _, antonym := range definition.Antonyms {
-					if antonym != "" {
-						antonymSet[antonym] = true
-					}
-				}
-			}
-		}
-	}
-	
-	var antonyms []string
-	for antonym := range antonymSet {
-		antonyms = append(antonyms, antonym)
-	}
-	
-	return antonyms
-}
-
-func (app *App) saveSearchHistory(word string) {
-	// Add to in-memory search history
-	search := SearchHistory{
-		ID:         len(app.searchHistory) + 1,
-		Word:       word,
-		SearchedAt: time.Now(),
-	}
-	app.searchHistory = append(app.searchHistory, search)
-	
 	// Keep only last 10 searches
-	if len(app.searchHistory) > 10 {
-		app.searchHistory = app.searchHistory[len(app.searchHistory)-10:]
+	if len(searchHistory[sessionID]) > 10 {
+		searchHistory[sessionID] = searchHistory[sessionID][:10]
 	}
 }
 
-func (app *App) getRecentSearches(limit int) ([]SearchHistory, error) {
-	// Return recent searches from memory
-	searches := make([]SearchHistory, 0)
-	
-	// Get last 'limit' searches in reverse order
-	start := len(app.searchHistory) - limit
-	if start < 0 {
-		start = 0
+func getSearchHistory(sessionID string) []SearchHistory {
+	if searchHistory[sessionID] == nil {
+		return []SearchHistory{}
 	}
-	
-	for i := len(app.searchHistory) - 1; i >= start; i-- {
-		searches = append(searches, app.searchHistory[i])
-	}
-	
-	return searches, nil
+	return searchHistory[sessionID]
 }

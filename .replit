@@ -1,17 +1,18 @@
-modules = ["nodejs-20", "web", "postgresql-16", "go-1.21"]
-run = "npm run dev"
-hidden = [".config", ".git", "generated-icon.png", "node_modules", "dist"]
+
+modules = ["go-1.21"]
+run = "go run main.go"
+hidden = [".config", ".git", "generated-icon.png"]
 
 [nix]
 channel = "stable-24_05"
 
 [deployment]
 deploymentTarget = "autoscale"
-build = ["npm", "run", "build"]
-run = ["npm", "run", "start"]
+build = ["go", "build", "-o", "wordwise", "main.go"]
+run = ["./wordwise"]
 
 [[ports]]
-localPort = 5000
+localPort = 8080
 externalPort = 80
 
 [workflows]
@@ -24,13 +25,13 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Start application"
+args = "Start Go App"
 
 [[workflows.workflow]]
-name = "Start application"
+name = "Start Go App"
 author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "go run main.go"
-waitForPort = 5000
+waitForPort = 8080

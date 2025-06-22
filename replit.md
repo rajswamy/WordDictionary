@@ -1,128 +1,83 @@
-# WordWise - Dictionary & Thesaurus Application
+# WordWise - Dictionary & Thesaurus Application (Go)
 
 ## Overview
 
-WordWise is a modern dictionary and thesaurus web application built with a React frontend and Express backend. The application allows users to search for word definitions, synonyms, and antonyms using external dictionary APIs. It features a clean, responsive design with search history tracking and comprehensive word information display.
+WordWise is a simple dictionary and thesaurus web application built with Go. The application allows users to search for word definitions, synonyms, and antonyms using the Free Dictionary API. It features a clean, responsive design with search history tracking.
 
 ## System Architecture
 
-### Frontend Architecture
-- **Framework**: React 18 with TypeScript
-- **Routing**: Wouter for client-side routing
-- **State Management**: TanStack Query (React Query) for server state management
-- **UI Components**: Radix UI primitives with shadcn/ui component library
-- **Styling**: Tailwind CSS with custom CSS variables for theming
-- **Build Tool**: Vite for development and production builds
-
 ### Backend Architecture
-- **Framework**: Express.js with TypeScript
-- **Runtime**: Node.js 20
-- **Database**: PostgreSQL with Drizzle ORM
-- **Session Management**: Built-in session handling with connect-pg-simple
-- **API Integration**: External dictionary APIs (Free Dictionary API)
+- **Language**: Go 1.21
+- **HTTP Server**: Go's built-in `net/http` with Gorilla Mux for routing
+- **Session Management**: Gorilla Sessions with cookie store
+- **Template Engine**: Go's `html/template`
+- **API Integration**: Free Dictionary API
+- **Storage**: In-memory search history (per session)
 
-### Database Schema
-The application uses a simple PostgreSQL schema with two main tables:
-- **users**: Basic user management (id, username, password)
-- **search_history**: Track user search queries (id, word, searched_at timestamp)
+### Dependencies
+- `github.com/gorilla/mux` - HTTP router
+- `github.com/gorilla/sessions` - Session management
 
-## Key Components
+## Key Features
 
-### Frontend Components
-1. **SearchSection**: Handles search input and displays recent searches
-2. **WordResults**: Displays comprehensive word information with tabbed interface
-3. **LoadingState**: Shows loading spinner during API calls
-4. **ErrorState**: Displays error messages with retry functionality
-5. **UI Components**: Extensive library of reusable components from shadcn/ui
+### Core Functionality
+- Word definition lookup via Free Dictionary API
+- Synonyms and antonyms display
+- Search history tracking (in-memory, per session)
+- Pronunciation guides with audio support
+- Etymology and word origins
+- Multiple definitions and parts of speech
 
-### Backend Components
-1. **Routes**: API endpoints for word definitions and thesaurus data
-2. **Storage**: Abstracted storage layer with in-memory fallback
-3. **Vite Integration**: Development server setup with HMR support
-
-### External APIs
-- **Free Dictionary API**: Primary source for word definitions, pronunciations, and examples
-- **Thesaurus Integration**: Planned integration for synonyms and antonyms
-
-## Data Flow
-
-1. **User Search**: User enters a word in the search interface
-2. **API Request**: Frontend sends request to `/api/word/:word` endpoint
-3. **External API Call**: Backend fetches data from Free Dictionary API
-4. **Search History**: Backend stores search query in database
-5. **Response**: Frontend receives and displays word definition data
-6. **State Management**: TanStack Query handles caching and state updates
-
-## External Dependencies
-
-### Frontend Dependencies
-- React ecosystem (React, React DOM, React Router via Wouter)
-- TanStack Query for server state management
-- Radix UI primitives for accessible components
+### User Interface
+- Clean, responsive HTML interface
+- HTMX for dynamic content loading
 - Tailwind CSS for styling
-- React Hook Form with Zod for form validation
-- Various utility libraries (clsx, class-variance-authority, date-fns)
+- Tab-based navigation for organized content display
+- Error handling for word not found scenarios
 
-### Backend Dependencies
-- Express.js web framework
-- Drizzle ORM with PostgreSQL driver (@neondatabase/serverless)
-- Session management (connect-pg-simple)
-- TypeScript support (tsx for development)
-- Build tools (esbuild for production)
+## Deployment
 
-### Development Dependencies
-- Vite with React plugin
-- Replit-specific plugins for development environment
-- PostCSS and Autoprefixer for CSS processing
+### Development
+- **Command**: `go run main.go`
+- **Port**: 8080 (configurable via PORT environment variable)
+- **Hot Reloading**: Manual restart required
 
-## Deployment Strategy
-
-### Development Environment
-- **Command**: `npm run dev`
-- **Server**: TSX for TypeScript execution
-- **Hot Reloading**: Vite HMR for frontend, nodemon-like behavior for backend
-- **Port**: 5000 (configured in .replit)
-
-### Production Build
-- **Frontend**: Vite builds to `dist/public`
-- **Backend**: esbuild bundles server to `dist/index.js`
-- **Command**: `npm run build` followed by `npm run start`
+### Production
+- **Build**: `go build -o wordwise main.go`
+- **Run**: `./wordwise`
 - **Target**: Replit autoscale deployment
 
-### Database
-- **Development**: PostgreSQL 16 module in Replit
-- **Production**: Configured via DATABASE_URL environment variable
-- **Migrations**: Drizzle Kit for schema management (`npm run db:push`)
+## File Structure
 
-## Changelog
+```
+├── main.go              # Main Go application
+├── templates/           # HTML templates
+│   ├── index.html      # Home page
+│   ├── word-results.html # Word definition results
+│   ├── recent-searches.html # Search history
+│   └── error.html      # Error page
+├── go.mod              # Go module file
+├── go.sum              # Go dependencies
+└── .replit             # Replit configuration
+```
 
-- June 20, 2025: Initial setup and project architecture
-- June 20, 2025: Successfully implemented complete vocabulary web application with:
-  - Dictionary API integration (Free Dictionary API)
-  - Thesaurus functionality with synonyms and antonyms
-  - Tabbed interface for definitions, synonyms, antonyms, and examples
-  - Search history tracking with recent searches display
-  - Responsive UI with proper error handling and loading states
-  - Fixed API URL construction and data display issues
+## API Integration
 
-## Recent Changes
+The application integrates with the Free Dictionary API:
+- **Endpoint**: `https://api.dictionaryapi.dev/api/v2/entries/en/{word}`
+- **Response**: JSON array of dictionary entries
+- **Features**: Definitions, phonetics, synonyms, antonyms, etymology
 
-### Completed Features (June 20, 2025)
-- ✅ Word search with comprehensive definitions
-- ✅ Synonyms and antonyms display (both in tabs and main view)
-- ✅ Search history functionality
-- ✅ Tabbed interface for organized content display
-- ✅ Etymology and word origin information
-- ✅ Pronunciation guides and phonetic information
-- ✅ Responsive design with proper styling
-- ✅ Error handling for word not found scenarios
+## Session Management
 
-### Technical Fixes Applied
-- Fixed query key construction for TanStack Query
-- Resolved JSX syntax errors in component rendering
-- Implemented proper data flow from API to frontend display
-- Added TypeScript compatibility fixes for Set operations
+- Cookie-based sessions using Gorilla Sessions
+- In-memory search history storage
+- Automatic session ID generation
+- Recent searches limited to 10 per session
 
-## User Preferences
+## Development Notes
 
-Preferred communication style: Simple, everyday language.
+- The application uses Go's built-in template engine for server-side rendering
+- HTMX is used for dynamic content updates without full page reloads
+- Tailwind CSS provides responsive styling
+- Error handling includes graceful fallbacks for API failures
