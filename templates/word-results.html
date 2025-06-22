@@ -146,12 +146,14 @@
                 </h2>
                 <div class="space-y-4">
                     {{range .WordData}}
+                    {{$word := .}}
                     {{range .Meanings}}
+                    {{$meaning := .}}
                     {{range .Definitions}}
                     {{if .Example}}
                     <div class="p-4 bg-gray-50 rounded-lg border-l-4 border-purple-400">
                         <p class="text-gray-800 italic">"{{.Example}}"</p>
-                        <p class="text-sm text-gray-600 mt-2 capitalize">— {{.PartOfSpeech}}</p>
+                        <p class="text-sm text-gray-600 mt-2 capitalize">— {{$meaning.PartOfSpeech}}</p>
                     </div>
                     {{end}}
                     {{end}}

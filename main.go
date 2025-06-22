@@ -70,6 +70,7 @@ func main() {
 	r.HandleFunc("/", homeHandler).Methods("GET")
 	r.HandleFunc("/search", searchHandler).Methods("POST")
 	r.HandleFunc("/recent-searches", recentSearchesHandler).Methods("GET")
+	r.HandleFunc("/api/recent-searches", apiRecentSearchesHandler).Methods("GET")
 
 	// Get port from environment or default to 8080
 	port := os.Getenv("PORT")
@@ -146,9 +147,46 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Extract all synonyms and antonyms
+	var allSynonyms, allAntonyms []string
+	for _, entry := range entries {
+		for _, meaning := range entry.Meanings {
+			allSynonyms = append(allSynonyms, meaning.Synonyms...)
+			for _, def := range meaning.Definitions {
+				allSynonyms = append(allSynonyms, def.Synonyms...)
+				allAntonyms = append(allAntonyms, def.Antonyms...)
+			}
+			allAntonyms = append(allAntonyms, meaning.Antonyms...)
+		}
+	}
+
+	// Remove duplicates
+	allSynonyms = removeDuplicates(allSynonyms)
+	allAntonyms = removeDuplicates(allAntonyms)
+
+	// Find audio URL
+	var audioURL string
+	var hasAudio bool
+	for _, entry := range entries {
+		for _, phonetic := range entry.Phonetics {
+			if phonetic.Audio != "" {
+				audioURL = phonetic.Audio
+				hasAudio = true
+				break
+			}
+		}
+		if hasAudio {
+			break
+		}
+	}
+
 	data := map[string]interface{}{
-		"Entry":   entries[0],
-		"Entries": entries,
+		"Word":     word,
+		"WordData": entries,
+		"Synonyms": allSynonyms,
+		"Antonyms": allAntonyms,
+		"AudioURL": audioURL,
+		"HasAudio": hasAudio,
 	}
 	tmpl.Execute(w, data)
 }
@@ -209,4 +247,26 @@ func getSearchHistory(sessionID string) []SearchHistory {
 		return []SearchHistory{}
 	}
 	return searchHistory[sessionID]
+}
+
+func removeDuplicates(slice []string) []string {
+	keys := make(map[string]bool)
+	var result []string
+	for _, item := range slice {
+		if !keys[item] && item != "" {
+			keys[item] = true
+			result = append(result, item)
+		}
+	}
+	return result
+}
+
+func apiRecentSearchesHandler(w http.ResponseWriter, r *http.Request) {
+	session, _ := store.Get(r, "wordwise-session")
+	sessionID := getSessionID(session)
+
+	history := getSearchHistory(sessionID)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(history)
 }
