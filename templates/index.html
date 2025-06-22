@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Title}}</title>
+    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-50">
+    <div class="gradient-bg text-white py-16">
+        <div class="container mx-auto px-4 text-center">
+            <h1 class="text-5xl font-bold mb-4">WordWise</h1>
+            <p class="text-xl mb-8">Discover the power of words with our comprehensive dictionary and thesaurus</p>
+            
+            <div class="max-w-2xl mx-auto">
+                <form action="/search" method="POST" class="relative">
+                    <div class="flex">
+                        <input type="text" 
+                               name="word" 
+                               placeholder="Enter a word to explore..." 
+                               class="flex-1 px-6 py-4 rounded-l-lg text-gray-800 text-lg focus:outline-none focus:ring-2 focus:ring-blue-300"
+                               required>
+                        <button type="submit" 
+                                class="bg-blue-600 hover:bg-blue-700 px-8 py-4 rounded-r-lg font-semibold transition-colors">
+                            <i class="fas fa-search mr-2"></i>Search
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="container mx-auto px-4 py-12">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
+            <div class="text-center p-6 bg-white rounded-lg shadow-md">
+                <i class="fas fa-book text-4xl text-blue-600 mb-4"></i>
+                <h3 class="text-xl font-semibold mb-2">Comprehensive Definitions</h3>
+                <p class="text-gray-600">Detailed meanings, pronunciations, and usage examples for every word.</p>
+            </div>
+            <div class="text-center p-6 bg-white rounded-lg shadow-md">
+                <i class="fas fa-link text-4xl text-green-600 mb-4"></i>
+                <h3 class="text-xl font-semibold mb-2">Synonyms & Antonyms</h3>
+                <p class="text-gray-600">Expand your vocabulary with related words and opposites.</p>
+            </div>
+            <div class="text-center p-6 bg-white rounded-lg shadow-md">
+                <i class="fas fa-history text-4xl text-purple-600 mb-4"></i>
+                <h3 class="text-xl font-semibold mb-2">Search History</h3>
+                <p class="text-gray-6 6">Keep track of your word exploration journey.</p>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h2 class="text-2xl font-semibold mb-4 flex items-center">
+                <i class="fas fa-clock text-gray-600 mr-2"></i>
+                Recent Searches
+            </h2>
+            <div id="recent-searches" 
+                 hx-get="/api/recent-searches" 
+                 hx-trigger="load"
+                 hx-swap="innerHTML">
+                <div class="text-center py-8 text-gray-500">
+                    <i class="fas fa-spinner fa-spin text-2xl mb-2"></i>
+                    <p>Loading recent searches...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
