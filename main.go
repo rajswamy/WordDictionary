@@ -15,14 +15,8 @@ import (
 type DictionaryEntry struct {
 	Word      string    `json:"word"`
 	Phonetic  string    `json:"phonetic"`
-	Phonetics []Phonetic `json:"phonetics"`
 	Origin    string    `json:"origin"`
 	Meanings  []Meaning `json:"meanings"`
-}
-
-type Phonetic struct {
-	Text  string `json:"text"`
-	Audio string `json:"audio"`
 }
 
 type Meaning struct {
@@ -44,8 +38,6 @@ type PageData struct {
 	WordData  []DictionaryEntry
 	Synonyms  []string
 	Antonyms  []string
-	AudioURL  string
-	HasAudio  bool
 	HasResult bool
 	Error     string
 }
@@ -121,21 +113,6 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 	allSynonyms = removeDuplicates(allSynonyms)
 	allAntonyms = removeDuplicates(allAntonyms)
 
-	var audioURL string
-	var hasAudio bool
-	for _, entry := range entries {
-		for _, phonetic := range entry.Phonetics {
-			if phonetic.Audio != "" {
-				audioURL = phonetic.Audio
-				hasAudio = true
-				break
-			}
-		}
-		if hasAudio {
-			break
-		}
-	}
-
 	tmpl, err := template.ParseFiles("templates/index.html")
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -147,8 +124,6 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 		WordData:  entries,
 		Synonyms:  allSynonyms,
 		Antonyms:  allAntonyms,
-		AudioURL:  audioURL,
-		HasAudio:  hasAudio,
 		HasResult: true,
 	}
 	tmpl.Execute(w, data)
