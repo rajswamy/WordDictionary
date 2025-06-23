@@ -50,30 +50,32 @@ type CacheEntry struct {
 	Timestamp time.Time
 }
 
+// Datamuse API response for synonyms/antonyms
+type DatamuseWord struct {
+	Word  string   `json:"word"`
+	Score int      `json:"score"`
+	Tags  []string `json:"tags"`
+}
+
 var (
-	// Pre-parsed template for better performance
 	indexTemplate *template.Template
 	
-	// HTTP client with connection pooling
 	httpClient = &http.Client{
-		Timeout: 10 * time.Second,
+		Timeout: 8 * time.Second,
 		Transport: &http.Transport{
-			MaxIdleConns:        100,
-			MaxIdleConnsPerHost: 100,
-			IdleConnTimeout:     90 * time.Second,
+			MaxIdleConns:        50,
+			MaxIdleConnsPerHost: 10,
+			IdleConnTimeout:     30 * time.Second,
 		},
 	}
 	
-	// Simple in-memory cache with mutex for thread safety
 	cache      = make(map[string]CacheEntry)
 	cacheMutex = sync.RWMutex{}
 	
-	// Cache duration
-	cacheDuration = 1 * time.Hour
+	cacheDuration = 2 * time.Hour
 )
 
 func init() {
-	// Pre-parse template during initialization
 	var err error
 	indexTemplate, err = template.ParseFiles("templates/index.html")
 	if err != nil {
@@ -83,7 +85,6 @@ func init() {
 
 func main() {
 	r := mux.NewRouter()
-
 	r.HandleFunc("/", homeHandler).Methods("GET")
 	r.HandleFunc("/search", searchHandler).Methods("POST")
 
@@ -95,9 +96,9 @@ func main() {
 	server := &http.Server{
 		Addr:         "0.0.0.0:" + port,
 		Handler:      r,
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 15 * time.Second,
-		IdleTimeout:  60 * time.Second,
+		ReadTimeout:  10 * time.Second,
+		WriteTimeout: 10 * time.Second,
+		IdleTimeout:  30 * time.Second,
 	}
 
 	fmt.Printf("WordWise server starting on port %s\n", port)
@@ -105,13 +106,10 @@ func main() {
 }
 
 func homeHandler(w http.ResponseWriter, r *http.Request) {
-	// Set cache headers for static content
 	w.Header().Set("Cache-Control", "public, max-age=3600")
-	
 	data := PageData{HasResult: false}
 	if err := indexTemplate.Execute(w, data); err != nil {
 		http.Error(w, "Template execution error", http.StatusInternalServerError)
-		log.Printf("Template execution error: %v", err)
 	}
 }
 
@@ -131,14 +129,14 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	cacheMutex.RUnlock()
 
-	// Fetch from API
-	entries, err := fetchWordData(word)
+	// Fetch from multiple APIs concurrently
+	entries, err := fetchWordDataConcurrent(word)
 	if err != nil {
 		renderError(w, word, err.Error())
 		return
 	}
 
-	// Cache the successful result
+	// Cache the result
 	cacheMutex.Lock()
 	cache[word] = CacheEntry{
 		Data:      entries,
@@ -149,7 +147,59 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 	renderSuccess(w, word, entries)
 }
 
-func fetchWordData(word string) ([]DictionaryEntry, error) {
+func fetchWordDataConcurrent(word string) ([]DictionaryEntry, error) {
+	type result struct {
+		entries []DictionaryEntry
+		synonyms []string
+		antonyms []string
+		err error
+	}
+
+	// Create channels for concurrent API calls
+	dictChan := make(chan result, 1)
+	synChan := make(chan []string, 1)
+	antChan := make(chan []string, 1)
+
+	// Fetch definitions from Free Dictionary API
+	go func() {
+		entries, err := fetchFromFreeDictionary(word)
+		dictChan <- result{entries: entries, err: err}
+	}()
+
+	// Fetch synonyms from Datamuse API
+	go func() {
+		synonyms := fetchFromDatamuse(word, "syn")
+		synChan <- synonyms
+	}()
+
+	// Fetch antonyms from Datamuse API
+	go func() {
+		antonyms := fetchFromDatamuse(word, "ant")
+		antChan <- antonyms
+	}()
+
+	// Wait for results
+	dictResult := <-dictChan
+	synonyms := <-synChan
+	antonyms := <-antChan
+
+	if dictResult.err != nil {
+		return nil, dictResult.err
+	}
+
+	// Enhance entries with additional synonyms/antonyms
+	for i := range dictResult.entries {
+		for j := range dictResult.entries[i].Meanings {
+			// Merge with existing synonyms/antonyms
+			dictResult.entries[i].Meanings[j].Synonyms = mergeLists(dictResult.entries[i].Meanings[j].Synonyms, synonyms)
+			dictResult.entries[i].Meanings[j].Antonyms = mergeLists(dictResult.entries[i].Meanings[j].Antonyms, antonyms)
+		}
+	}
+
+	return dictResult.entries, nil
+}
+
+func fetchFromFreeDictionary(word string) ([]DictionaryEntry, error) {
 	url := fmt.Sprintf("https://api.dictionaryapi.dev/api/v2/entries/en/%s", word)
 	resp, err := httpClient.Get(url)
 	if err != nil {
@@ -160,14 +210,13 @@ func fetchWordData(word string) ([]DictionaryEntry, error) {
 	if resp.StatusCode == 404 {
 		return nil, fmt.Errorf("word not found")
 	}
-
 	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("API request failed")
+		return nil, fmt.Errorf("dictionary API request failed")
 	}
 
 	var entries []DictionaryEntry
 	if err := json.NewDecoder(resp.Body).Decode(&entries); err != nil {
-		return nil, fmt.Errorf("failed to parse word data")
+		return nil, fmt.Errorf("failed to parse dictionary data")
 	}
 
 	if len(entries) == 0 {
@@ -177,36 +226,85 @@ func fetchWordData(word string) ([]DictionaryEntry, error) {
 	return entries, nil
 }
 
-func renderSuccess(w http.ResponseWriter, word string, entries []DictionaryEntry) {
-	// Pre-allocate slices with estimated capacity
-	var allSynonyms, allAntonyms []string
-	synonymsMap := make(map[string]bool, 50)
-	antonymsMap := make(map[string]bool, 50)
+func fetchFromDatamuse(word, relType string) []string {
+	url := fmt.Sprintf("https://api.datamuse.com/words?rel_%s=%s&max=20", relType, word)
+	resp, err := httpClient.Get(url)
+	if err != nil {
+		return nil
+	}
+	defer resp.Body.Close()
 
-	// Use maps to efficiently deduplicate
+	if resp.StatusCode != 200 {
+		return nil
+	}
+
+	var words []DatamuseWord
+	if err := json.NewDecoder(resp.Body).Decode(&words); err != nil {
+		return nil
+	}
+
+	result := make([]string, 0, len(words))
+	for _, w := range words {
+		if w.Word != word && len(w.Word) > 1 {
+			result = append(result, w.Word)
+		}
+	}
+
+	return result
+}
+
+func mergeLists(list1, list2 []string) []string {
+	seen := make(map[string]bool)
+	result := make([]string, 0, len(list1)+len(list2))
+
+	// Add from first list
+	for _, item := range list1 {
+		if item != "" && !seen[item] {
+			seen[item] = true
+			result = append(result, item)
+		}
+	}
+
+	// Add from second list
+	for _, item := range list2 {
+		if item != "" && !seen[item] {
+			seen[item] = true
+			result = append(result, item)
+		}
+	}
+
+	return result
+}
+
+func renderSuccess(w http.ResponseWriter, word string, entries []DictionaryEntry) {
+	var allSynonyms, allAntonyms []string
+	synonymsMap := make(map[string]bool, 100)
+	antonymsMap := make(map[string]bool, 100)
+
+	// Collect all synonyms and antonyms
 	for _, entry := range entries {
 		for _, meaning := range entry.Meanings {
 			for _, synonym := range meaning.Synonyms {
-				if synonym != "" && !synonymsMap[synonym] {
+				if synonym != "" && synonym != word && !synonymsMap[synonym] {
 					synonymsMap[synonym] = true
 					allSynonyms = append(allSynonyms, synonym)
 				}
 			}
 			for _, antonym := range meaning.Antonyms {
-				if antonym != "" && !antonymsMap[antonym] {
+				if antonym != "" && antonym != word && !antonymsMap[antonym] {
 					antonymsMap[antonym] = true
 					allAntonyms = append(allAntonyms, antonym)
 				}
 			}
 			for _, def := range meaning.Definitions {
 				for _, synonym := range def.Synonyms {
-					if synonym != "" && !synonymsMap[synonym] {
+					if synonym != "" && synonym != word && !synonymsMap[synonym] {
 						synonymsMap[synonym] = true
 						allSynonyms = append(allSynonyms, synonym)
 					}
 				}
 				for _, antonym := range def.Antonyms {
-					if antonym != "" && !antonymsMap[antonym] {
+					if antonym != "" && antonym != word && !antonymsMap[antonym] {
 						antonymsMap[antonym] = true
 						allAntonyms = append(allAntonyms, antonym)
 					}
@@ -223,12 +321,9 @@ func renderSuccess(w http.ResponseWriter, word string, entries []DictionaryEntry
 		HasResult: true,
 	}
 
-	// Set appropriate headers
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	
 	if err := indexTemplate.Execute(w, data); err != nil {
 		http.Error(w, "Template execution error", http.StatusInternalServerError)
-		log.Printf("Template execution error: %v", err)
 	}
 }
 
@@ -240,9 +335,7 @@ func renderError(w http.ResponseWriter, word, errorMsg string) {
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	
 	if err := indexTemplate.Execute(w, data); err != nil {
 		http.Error(w, "Template execution error", http.StatusInternalServerError)
-		log.Printf("Template execution error: %v", err)
 	}
 }
