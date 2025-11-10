@@ -1,0 +1,511 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WordWise - Dictionary & Thesaurus</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .tab-active {
+            background-color: #3b82f6;
+            color: white;
+        }
+        .tab-inactive {
+            background-color: #f3f4f6;
+            color: #374151;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-50">
+    <div class="gradient-bg text-white py-16">
+        <div class="container mx-auto px-4 text-center">
+            <h1 class="text-5xl font-bold mb-4">WordWise</h1>
+            <p class="text-xl mb-8">Discover the power of words with our comprehensive dictionary and thesaurus</p>
+            
+            <div class="max-w-2xl mx-auto">
+                <form id="searchForm" class="relative">
+                    <div class="flex">
+                        <input type="text" 
+                               id="wordInput"
+                               name="word" 
+                               value="{{ Word }}"
+                               placeholder="Enter a word to explore..." 
+                               class="flex-1 px-6 py-4 rounded-l-lg text-gray-800 text-lg focus:outline-none focus:ring-2 focus:ring-blue-300"
+                               required>
+                        <button type="submit" 
+                                class="bg-blue-600 hover:bg-blue-700 px-8 py-4 rounded-r-lg font-semibold transition-colors">
+                            <i class="fas fa-search mr-2"></i>Search
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="resultsContainer" class="container mx-auto px-4 py-8">
+        <div class="flex flex-col lg:flex-row gap-6">
+            <div id="resultsMain" class="flex-1">
+                {% if HasResult %}
+                    {% if Error %}
+                        <!-- Error Display -->
+                        <div class="max-w-2xl mx-auto text-center mb-8">
+                            <div class="bg-white rounded-lg shadow-md p-8">
+                                <i class="fas fa-search text-6xl text-gray-400 mb-6"></i>
+                                <h2 class="text-2xl font-bold text-gray-800 mb-4">Word Not Found</h2>
+                                <p class="text-gray-600 mb-6">{{ Error }}</p>
+                                <p class="text-sm text-gray-500">
+                                    We searched for "<strong>{{ Word }}</strong>" but couldn't find any definitions.
+                                    Please check the spelling or try a different word.
+                                </p>
+                            </div>
+                        </div>
+                    {% else %}
+                        <!-- Word Results -->
+                        <div class="mb-6">
+                            <h2 class="text-3xl font-bold text-gray-800">{{ Word }}</h2>
+                        </div>
+
+                        <!-- Tabs -->
+                        <div class="mb-8">
+                            <div class="flex border-b border-gray-200">
+                                <button onclick="showTab('definitions')" id="tab-definitions" class="px-6 py-3 font-medium rounded-t-lg tab-active">
+                                    <i class="fas fa-book mr-2"></i>Definitions
+                                </button>
+                                <button onclick="showTab('synonyms')" id="tab-synonyms" class="px-6 py-3 font-medium rounded-t-lg tab-inactive ml-1">
+                                    <i class="fas fa-link mr-2"></i>Synonyms ({{ Synonyms|length }})
+                                </button>
+                                <button onclick="showTab('antonyms')" id="tab-antonyms" class="px-6 py-3 font-medium rounded-t-lg tab-inactive ml-1">
+                                    <i class="fas fa-exchange-alt mr-2"></i>Antonyms ({{ Antonyms|length }})
+                                </button>
+                                <button onclick="showTab('examples')" id="tab-examples" class="px-6 py-3 font-medium rounded-t-lg tab-inactive ml-1">
+                                    <i class="fas fa-quote-left mr-2"></i>Examples
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Tab Content -->
+                        <div id="content-definitions" class="tab-content">
+                            {% for entry in WordData %}
+                            <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+                                <div class="flex items-center justify-between mb-4">
+                                    <h3 class="text-2xl font-bold text-gray-800">{{ entry.word }}</h3>
+                                </div>
+
+                                {% if entry.origin %}
+                                <div class="mb-6 p-4 bg-amber-50 border-l-4 border-amber-400">
+                                    <h4 class="font-semibold text-amber-800 mb-2">
+                                        <i class="fas fa-history mr-2"></i>Etymology
+                                    </h4>
+                                    <p class="text-amber-700">{{ entry.origin }}</p>
+                                </div>
+                                {% endif %}
+
+                                {% for meaning in entry.meanings %}
+                                <div class="mb-6">
+                                    <h4 class="text-lg font-semibold text-blue-600 mb-3 capitalize">
+                                        <i class="fas fa-tag mr-2"></i>{{ meaning.partOfSpeech }}
+                                    </h4>
+                                    {% for definition in meaning.definitions %}
+                                    <div class="mb-4 pl-4 border-l-2 border-gray-200">
+                                        <p class="text-gray-800 mb-2">{{ definition.definition }}</p>
+                                        {% if definition.example %}
+                                        <p class="text-gray-600 italic">
+                                            <i class="fas fa-quote-left mr-1"></i>{{ definition.example }}
+                                        </p>
+                                        {% endif %}
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                {% endfor %}
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                        <div id="content-synonyms" class="tab-content hidden">
+                            <div class="bg-white rounded-lg shadow-md p-6">
+                                <h3 class="text-2xl font-semibold mb-4">
+                                    <i class="fas fa-link text-green-600 mr-2"></i>Synonyms
+                                </h3>
+                                {% if Synonyms %}
+                                <div class="flex flex-wrap gap-2">
+                                    {% for synonym in Synonyms %}
+                                    <button
+                                        type="button"
+                                        class="inline-flex items-center px-3 py-2 rounded-lg bg-green-100 text-green-800 font-medium hover:bg-green-200 transition-colors js-word-chip"
+                                        data-word-chip="{{ synonym }}"
+                                    >
+                                        {{ synonym }}
+                                    </button>
+                                    {% endfor %}
+                                </div>
+                                {% else %}
+                                <p class="text-gray-600">No synonyms found for this word.</p>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div id="content-antonyms" class="tab-content hidden">
+                            <div class="bg-white rounded-lg shadow-md p-6">
+                                <h3 class="text-2xl font-semibold mb-4">
+                                    <i class="fas fa-exchange-alt text-red-600 mr-2"></i>Antonyms
+                                </h3>
+                                {% if Antonyms %}
+                                <div class="flex flex-wrap gap-2">
+                                    {% for antonym in Antonyms %}
+                                    <button
+                                        type="button"
+                                        class="inline-flex items-center px-3 py-2 rounded-lg bg-red-100 text-red-800 font-medium hover:bg-red-200 transition-colors js-word-chip"
+                                        data-word-chip="{{ antonym }}"
+                                    >
+                                        {{ antonym }}
+                                    </button>
+                                    {% endfor %}
+                                </div>
+                                {% else %}
+                                <p class="text-gray-600">No antonyms found for this word.</p>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div id="content-examples" class="tab-content hidden">
+                            <div class="bg-white rounded-lg shadow-md p-6">
+                                <h3 class="text-2xl font-semibold mb-4">
+                                    <i class="fas fa-quote-left text-purple-600 mr-2"></i>Examples
+                                </h3>
+                                <div class="space-y-4">
+                                    {% for entry in WordData %}
+                                    {% for meaning in entry.meanings %}
+                                    {% for definition in meaning.definitions %}
+                                    {% if definition.example %}
+                                    <div class="p-4 bg-gray-50 rounded-lg border-l-4 border-purple-400">
+                                        <p class="text-gray-800 italic">"{{ definition.example }}"</p>
+                                        <p class="text-sm text-gray-600 mt-2 capitalize">— {{ meaning.partOfSpeech }}</p>
+                                    </div>
+                                    {% endif %}
+                                    {% endfor %}
+                                    {% endfor %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <!-- Welcome Content -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                        <div class="text-center p-6 bg-white rounded-lg shadow-md">
+                            <i class="fas fa-book text-4xl text-blue-600 mb-4"></i>
+                            <h3 class="text-xl font-semibold mb-2">Comprehensive Definitions</h3>
+                            <p class="text-gray-600">Detailed meanings and usage examples for every word.</p>
+                        </div>
+                        <div class="text-center p-6 bg-white rounded-lg shadow-md">
+                            <i class="fas fa-link text-4xl text-green-600 mb-4"></i>
+                            <h3 class="text-xl font-semibold mb-2">Synonyms & Antonyms</h3>
+                            <p class="text-gray-600">Expand your vocabulary with related words and opposites.</p>
+                        </div>
+                        <div class="text-center p-6 bg-white rounded-lg shadow-md">
+                            <i class="fas fa-quote-left text-4xl text-purple-600 mb-4"></i>
+                            <h3 class="text-xl font-semibold mb-2">Usage Examples</h3>
+                            <p class="text-gray-600">Learn how words are used in context with real examples.</p>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+
+            <aside class="w-full lg:w-72">
+                <div class="bg-white rounded-lg shadow-md p-6 sticky top-4">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-xl font-semibold text-gray-800">
+                            <i class="fas fa-clock-rotate-left mr-2 text-blue-600"></i>Recent Words
+                        </h3>
+                        <div class="flex gap-2">
+                            <button
+                                type="button"
+                                id="historyBackButton"
+                                class="inline-flex items-center px-3 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                                disabled
+                            >
+                                <i class="fas fa-arrow-left"></i>
+                            </button>
+                            <button
+                                type="button"
+                                id="historyForwardButton"
+                                class="inline-flex items-center px-3 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                                disabled
+                            >
+                                <i class="fas fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <p id="historyEmpty" class="text-sm text-gray-500">Search for a word to start building history.</p>
+                    <div id="historyList" class="mt-4 space-y-2"></div>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <script>
+        const searchForm = document.getElementById('searchForm');
+        const wordInput = document.getElementById('wordInput');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const historyBackButton = document.getElementById('historyBackButton');
+        const historyForwardButton = document.getElementById('historyForwardButton');
+        const wordHistory = [];
+        let historyPointer = -1;
+
+        function getResultsMain() {
+            return document.getElementById('resultsMain');
+        }
+
+        function showTab(tabName) {
+            const contents = document.querySelectorAll('.tab-content');
+            contents.forEach(content => content.classList.add('hidden'));
+            
+            const targetContent = document.getElementById('content-' + tabName);
+            if (targetContent) {
+                targetContent.classList.remove('hidden');
+            }
+            
+            const tabs = document.querySelectorAll('[id^="tab-"]');
+            tabs.forEach(tab => {
+                tab.className = tab.className.replace('tab-active', 'tab-inactive');
+            });
+            
+            const activeTab = document.getElementById('tab-' + tabName);
+            if (activeTab) {
+                activeTab.className = activeTab.className.replace('tab-inactive', 'tab-active');
+            }
+        }
+
+        function setResultsMainContent(html) {
+            const main = getResultsMain();
+            if (main) {
+                main.innerHTML = html;
+                return;
+            }
+            if (resultsContainer) {
+                resultsContainer.innerHTML = html;
+            }
+        }
+
+        function renderLoading() {
+            setResultsMainContent(`
+                <div class="text-center py-8">
+                    <i class="fas fa-spinner fa-spin text-4xl text-gray-400"></i>
+                    <p class="mt-4 text-gray-600">Searching...</p>
+                </div>`);
+        }
+
+        function renderError() {
+            setResultsMainContent(`
+                <div class="text-center py-8">
+                    <i class="fas fa-exclamation-triangle text-4xl text-red-400"></i>
+                    <p class="mt-4 text-red-600">Error searching for word. Please try again.</p>
+                </div>`);
+        }
+
+        function setButtonState(button, disabled) {
+            if (!button) {
+                return;
+            }
+            button.disabled = disabled;
+            button.classList.toggle('opacity-50', disabled);
+            button.classList.toggle('cursor-not-allowed', disabled);
+        }
+
+        function updateHistoryButtons() {
+            setButtonState(historyBackButton, historyPointer <= 0);
+            setButtonState(historyForwardButton, historyPointer === -1 || historyPointer >= wordHistory.length - 1);
+        }
+
+        function renderHistory() {
+            const listEl = document.getElementById('historyList');
+            const emptyEl = document.getElementById('historyEmpty');
+            if (!listEl) {
+                return;
+            }
+
+            if (!wordHistory.length) {
+                historyPointer = -1;
+                listEl.innerHTML = '';
+                if (emptyEl) {
+                    emptyEl.classList.remove('hidden');
+                }
+                updateHistoryButtons();
+                return;
+            }
+
+            if (historyPointer >= wordHistory.length) {
+                historyPointer = wordHistory.length - 1;
+            }
+            if (historyPointer < 0) {
+                historyPointer = 0;
+            }
+
+            if (emptyEl) {
+                emptyEl.classList.add('hidden');
+            }
+
+            listEl.innerHTML = wordHistory
+                .map((word, index) => {
+                    const isActive = index === historyPointer;
+                    const baseClasses = 'w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors';
+                    const activeClasses = isActive
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200';
+                    return `<button type="button" class="${baseClasses} ${activeClasses}" data-history-index="${index}">
+                        ${word}
+                    </button>`;
+                })
+                .join('');
+
+            updateHistoryButtons();
+        }
+
+        function recordWord(word) {
+            if (!word) {
+                return;
+            }
+
+            const existingIndex = wordHistory.indexOf(word);
+            if (existingIndex !== -1) {
+                wordHistory.splice(existingIndex, 1);
+                if (historyPointer > existingIndex) {
+                    historyPointer -= 1;
+                } else if (historyPointer === existingIndex) {
+                    historyPointer -= 1;
+                }
+            }
+
+            wordHistory.push(word);
+            historyPointer = wordHistory.length - 1;
+            renderHistory();
+        }
+
+        function navigateBack() {
+            if (historyPointer <= 0) {
+                return;
+            }
+            historyPointer -= 1;
+            renderHistory();
+            performSearch(wordHistory[historyPointer], { pushHistory: false });
+        }
+
+        function navigateForward() {
+            if (historyPointer === -1 || historyPointer >= wordHistory.length - 1) {
+                return;
+            }
+            historyPointer += 1;
+            renderHistory();
+            performSearch(wordHistory[historyPointer], { pushHistory: false });
+        }
+
+        function navigateToHistoryIndex(index) {
+            const numericIndex = Number(index);
+            if (Number.isNaN(numericIndex) || numericIndex < 0 || numericIndex >= wordHistory.length) {
+                return;
+            }
+            historyPointer = numericIndex;
+            renderHistory();
+            performSearch(wordHistory[numericIndex], { pushHistory: false });
+        }
+
+        function performSearch(rawWord, options = {}) {
+            const { pushHistory = true } = options;
+            const word = (rawWord || '').trim();
+            if (!word) {
+                return;
+            }
+
+            wordInput.value = word;
+            renderLoading();
+
+            fetch('/search', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: 'word=' + encodeURIComponent(word),
+            })
+            .then(response => response.text())
+            .then(html => {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                const newResultsMain = doc.getElementById('resultsMain');
+                if (newResultsMain) {
+                    const currentMain = getResultsMain();
+                    if (currentMain) {
+                        currentMain.innerHTML = newResultsMain.innerHTML;
+                    }
+                }
+                wordInput.value = word;
+                showTab('definitions');
+                if (pushHistory) {
+                    recordWord(word);
+                } else {
+                    renderHistory();
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                renderError();
+            });
+        }
+
+        function initializeHistory() {
+            const initialWord = (wordInput.value || '').trim();
+            if (initialWord) {
+                wordHistory.push(initialWord);
+                historyPointer = wordHistory.length - 1;
+            }
+            renderHistory();
+        }
+
+        searchForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            performSearch(wordInput.value);
+        });
+
+        document.addEventListener('click', function(e) {
+            const origin = e.target;
+            if (!(origin instanceof Element)) {
+                return;
+            }
+
+            const chipTrigger = origin.closest('[data-word-chip]');
+            if (chipTrigger) {
+                e.preventDefault();
+                const nextWord = chipTrigger.getAttribute('data-word-chip');
+                performSearch(nextWord);
+                return;
+            }
+
+            const backTrigger = origin.closest('#historyBackButton');
+            if (backTrigger) {
+                e.preventDefault();
+                navigateBack();
+                return;
+            }
+
+            const forwardTrigger = origin.closest('#historyForwardButton');
+            if (forwardTrigger) {
+                e.preventDefault();
+                navigateForward();
+                return;
+            }
+
+            const historyItem = origin.closest('[data-history-index]');
+            if (historyItem) {
+                e.preventDefault();
+                navigateToHistoryIndex(historyItem.getAttribute('data-history-index'));
+            }
+        });
+
+        initializeHistory();
+    </script>
+</body>
+</html>
